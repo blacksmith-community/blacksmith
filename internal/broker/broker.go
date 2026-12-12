@@ -3350,7 +3350,9 @@ func (b *Broker) validatePlan(ctx context.Context, instanceID string, details os
 
 	logger.Info("Checking service limits for plan %s", plan.Name)
 
-	if plan.OverLimit(database) {
+	// The request was recorded above, so its own entry must not count against
+	// the plan's limit: a plan with `limit: 1` takes one instance, not none.
+	if plan.OverLimitExcept(database, instanceID) {
 		logger.Error("Service limit exceeded for %s/%s (limit: %d)", plan.Service.Name, plan.Name, plan.Limit)
 
 		return nil, osbapi.ErrPlanQuotaExceeded
