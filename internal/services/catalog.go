@@ -151,6 +151,15 @@ func (p Plan) String() string {
 }
 
 func (p Plan) OverLimit(indexDB *vaultPkg.Index) bool {
+	return p.OverLimitExcept(indexDB, "")
+}
+
+// OverLimitExcept is OverLimit for a provision of the instance named by
+// instanceID, which the index may already hold: the broker records the request
+// before it checks the limit, so that entry is the provision being validated
+// and does not count against its own limit. An empty instanceID counts every
+// entry, as OverLimit does.
+func (p Plan) OverLimitExcept(indexDB *vaultPkg.Index, instanceID string) bool {
 	if p.hasUnlimitedLimits() {
 		return false
 	}
@@ -159,7 +168,7 @@ func (p Plan) OverLimit(indexDB *vaultPkg.Index) bool {
 		return true
 	}
 
-	existingPlan, existingService := p.countExistingInstances(indexDB)
+	existingPlan, existingService := p.countExistingInstances(indexDB, instanceID)
 
 	return p.exceedsLimits(existingPlan, existingService)
 }
@@ -172,11 +181,18 @@ func (p Plan) hasNegativeLimits() bool {
 	return p.Limit < 0 || p.Service.Limit < 0
 }
 
-func (p Plan) countExistingInstances(db *vaultPkg.Index) (int, int) {
+// countExistingInstances counts the instances of the plan's service, and of the
+// plan itself, that the index holds, leaving out the entry of skipID, which is
+// the instance being provisioned.
+func (p Plan) countExistingInstances(db *vaultPkg.Index, skipID string) (int, int) {
 	existingPlan := 0
 	existingService := 0
 
-	for _, s := range db.Data {
+	for id, s := range db.Data {
+		if skipID != "" && id == skipID {
+			continue
+		}
+
 		if ss, ok := s.(map[string]interface{}); ok {
 			service, haveService := ss["service_id"]
 			plan, havePlan := ss["plan_id"]
