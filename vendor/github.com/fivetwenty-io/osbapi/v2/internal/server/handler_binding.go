@@ -43,6 +43,9 @@ func (h *handler) bindHandler(w http.ResponseWriter, r *http.Request) {
 	status := http.StatusCreated
 	if isAsync {
 		status = http.StatusAccepted
+		// The specification forbids binding information such as credentials in
+		// a 202, which defines only the operation field.
+		resp = osbapi.BindResponse{Operation: resp.Operation}
 	}
 	writeJSON(w, status, resp)
 }
@@ -106,5 +109,5 @@ func (h *handler) bindingLastOperationHandler(w http.ResponseWriter, r *http.Req
 		h.handleError(w, r, "binding_last_operation", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, resp)
+	writeLastOperation(w, resp)
 }

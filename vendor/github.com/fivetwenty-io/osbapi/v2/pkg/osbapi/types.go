@@ -57,9 +57,10 @@ type DeprovisionResponse struct {
 
 // FetchInstanceResponse represents the response when fetching an instance.
 type FetchInstanceResponse struct {
-	ServiceID    string            `json:"service_id,omitempty"`
-	PlanID       string            `json:"plan_id,omitempty"`
-	DashboardURL string            `json:"dashboard_url,omitempty"`
-	Parameters   map[string]any    `json:"parameters,omitempty"`
-	Metadata     *InstanceMetadata `json:"metadata,omitempty"`
+	ServiceID       string            `json:"service_id,omitempty"`
+	PlanID          string            `json:"plan_id,omitempty"`
+	DashboardURL    string            `json:"dashboard_url,omitempty"`
+	Parameters      map[string]any    `json:"parameters,omitempty"`
+	MaintenanceInfo *MaintenanceInfo  `json:"maintenance_info,omitempty"`
+	Metadata        *InstanceMetadata `json:"metadata,omitempty"`
 }

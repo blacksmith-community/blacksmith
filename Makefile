@@ -249,7 +249,7 @@ deadcode: ## Run deadcode to find unused code
 	@echo "$(GREEN)✓ Deadcode analysis complete$(RESET)"
 
 # golangci-lint release that local runs and CI both use. It must be built
-# with Go 1.27.4 or newer to lint this module.
+# with Go 1.27.5 or newer to lint this module.
 GOLANGCI_LINT_VERSION := v2.15.0
 
 .PHONY: golangci-lint

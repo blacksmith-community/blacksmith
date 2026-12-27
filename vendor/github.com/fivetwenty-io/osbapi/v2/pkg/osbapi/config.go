@@ -41,9 +41,24 @@ type Logger interface {
 
 // PollConfig configures polling behavior for async operations.
 type PollConfig struct {
-	// Interval between poll requests. Defaults to 5 seconds.
+	// Interval between poll requests. Defaults to 5 seconds. A longer
+	// Retry-After from the broker takes precedence.
 	Interval time.Duration
 
-	// Timeout is the maximum time to wait. Defaults to 30 minutes.
+	// Timeout is the maximum time to wait. Defaults to 30 minutes. Set it from
+	// the plan's MaximumPollingDuration when the catalog gives one.
 	Timeout time.Duration
+
+	// ServiceID and PlanID are sent with every poll as hints for the broker.
+	// While a plan change is polled, PlanID must be the plan before the update.
+	ServiceID string
+	PlanID    string
+
+	// Operation is the operation string from the 202 response. When the broker
+	// returned one, the specification requires every poll to send it back.
+	Operation string
+
+	// Delete says the polled operation is a deprovision or an unbind, so a
+	// 410 Gone answer means it succeeded.
+	Delete bool
 }

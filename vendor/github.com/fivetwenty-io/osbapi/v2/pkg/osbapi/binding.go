@@ -8,6 +8,12 @@ type BindRequest struct {
 	AppGUID      string         `json:"app_guid,omitempty"`
 	BindResource *BindResource  `json:"bind_resource,omitempty"`
 	Parameters   map[string]any `json:"parameters,omitempty"`
+
+	// PredecessorBindingID makes this a rotation request. It names a
+	// non-expired binding of the same instance that the new binding succeeds,
+	// and a platform may send it only when the plan is BindingRotatable. Both
+	// bindings stay valid until each expires or is deleted.
+	PredecessorBindingID string `json:"predecessor_binding_id,omitempty"`
 }
 
 // BindResource represents the resource being bound to.
@@ -48,6 +54,10 @@ type VolumeMount struct {
 type VolumeMountDevice struct {
 	VolumeID    string         `json:"volume_id"`
 	MountConfig map[string]any `json:"mount_config,omitempty"`
+
+	// DeviceConfig is passed to the driver when the device is created. The
+	// specification added it after the v2.17 release.
+	DeviceConfig map[string]any `json:"device_config,omitempty"`
 }
 
 // Endpoint represents a service endpoint.

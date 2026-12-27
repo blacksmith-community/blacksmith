@@ -10,7 +10,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 
 	osbapi "github.com/fivetwenty-io/osbapi/v2/pkg/osbapi"
@@ -93,10 +95,17 @@ func NewHandler(broker osbapi.ServiceBroker, opts ...Option) http.Handler {
 // applyMiddleware wraps the mux with version checking and optional basic auth.
 func (h *handler) applyMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// The request identity is echoed first, so that a rejected request
+		// carries it too.
+		if id := r.Header.Get(osbapi.HeaderRequestIdentity); id != "" {
+			w.Header().Set(osbapi.HeaderRequestIdentity, id)
+			r = r.WithContext(osbapi.ContextWithRequestIdentity(r.Context(), id))
+		}
+
 		// 1. API version check.
 		version := r.Header.Get(osbapi.HeaderAPIVersion)
 		if version == "" {
-			writeError(w, http.StatusPreconditionFailed, &osbapi.OSBError{
+			writeError(w, http.StatusBadRequest, &osbapi.OSBError{
 				ErrorCode:   "MissingAPIVersion",
 				Description: osbapi.HeaderAPIVersion + " header is required",
 			})
@@ -205,7 +214,34 @@ func (h *handler) catalogHandler(w http.ResponseWriter, r *http.Request) {
 		h.handleError(w, r, "catalog", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, catalog)
+
+	body, err := json.Marshal(catalog)
+	if err != nil {
+		h.handleError(w, r, "catalog", fmt.Errorf("encoding catalog: %w", err))
+		return
+	}
+
+	etag := fmt.Sprintf("\"%x\"", sha256.Sum256(body))
+	w.Header().Set("ETag", etag)
+	if etagMatches(r.Header.Values("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	writeJSON(w, http.StatusOK, json.RawMessage(body))
+}
+
+// etagMatches reports whether an If-None-Match header names etag. It uses the
+// weak comparison RFC 7232 prescribes, so a W/ prefix is ignored.
+func etagMatches(ifNoneMatch []string, etag string) bool {
+	for _, value := range ifNoneMatch {
+		for candidate := range strings.SplitSeq(value, ",") {
+			candidate = strings.TrimSpace(candidate)
+			if candidate == "*" || strings.TrimPrefix(candidate, "W/") == etag {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func (h *handler) provisionHandler(w http.ResponseWriter, r *http.Request) {
@@ -319,7 +355,7 @@ func (h *handler) lastOperationHandler(w http.ResponseWriter, r *http.Request) {
 		h.handleError(w, r, "last_operation", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, resp)
+	writeLastOperation(w, resp)
 }
 
 // ---------------------------------------------------------------------------
@@ -360,7 +396,7 @@ func (h *handler) handleError(w http.ResponseWriter, r *http.Request, op string,
 		})
 
 	case errors.Is(err, osbapi.ErrInstanceNotFound), errors.Is(err, osbapi.ErrBindingNotFound):
-		writeError(w, http.StatusNotFound, &osbapi.OSBError{
+		writeError(w, missingStatus(r.Method), &osbapi.OSBError{
 			Description: err.Error(),
 		})
 
@@ -414,6 +450,15 @@ func (h *handler) handleError(w http.ResponseWriter, r *http.Request, op string,
 	}
 }
 
+// missingStatus returns the status for a resource that does not exist. The
+// specification requires 410 for a delete and 404 for every other operation.
+func missingStatus(method string) int {
+	if method == http.MethodDelete {
+		return http.StatusGone
+	}
+	return http.StatusNotFound
+}
+
 // logServerError logs a broker error that is about to be answered with a 5xx
 // status. The error field carries the whole wrapped chain as err.Error()
 // renders it, and error_type names the outermost error's concrete type.
@@ -432,12 +477,25 @@ func (h *handler) logServerError(r *http.Request, op string, status int, err err
 	if id := r.PathValue("binding_id"); id != "" {
 		fields["binding_id"] = id
 	}
+	if id, ok := osbapi.RequestIdentityFromContext(r.Context()); ok {
+		fields["request_identity"] = id
+	}
 	h.logger.Error("broker "+op+" failed", fields)
 }
 
 // ---------------------------------------------------------------------------
 // JSON helpers
 // ---------------------------------------------------------------------------
+
+// writeLastOperation writes a last_operation response, with a Retry-After
+// header when the broker advised one.
+func writeLastOperation(w http.ResponseWriter, resp osbapi.LastOperationResponse) {
+	if resp.RetryAfter > 0 {
+		seconds := int64(math.Ceil(resp.RetryAfter.Seconds()))
+		w.Header().Set("Retry-After", strconv.FormatInt(seconds, 10))
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
 
 func writeJSON(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")

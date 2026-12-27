@@ -82,9 +82,29 @@ type contextKey struct{ name string }
 // OriginatingIdentity is stored by the OSB server middleware.
 var originatingIdentityKey = contextKey{name: "originatingIdentity"}
 
+// requestIdentityKey is the context key under which the value of the
+// X-Broker-API-Request-Identity header is stored.
+var requestIdentityKey = contextKey{name: "requestIdentity"}
+
+// ContextWithRequestIdentity returns a copy of ctx with the given request
+// identity attached. The client sends it as the X-Broker-API-Request-Identity
+// header on every request made with the context.
+func ContextWithRequestIdentity(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, requestIdentityKey, id)
+}
+
+// RequestIdentityFromContext retrieves the request identity attached to ctx by
+// the server middleware. The boolean is false when the request carried no
+// X-Broker-API-Request-Identity header.
+func RequestIdentityFromContext(ctx context.Context) (string, bool) {
+	id, ok := ctx.Value(requestIdentityKey).(string)
+	return id, ok
+}
+
 // ContextWithOriginatingIdentity returns a copy of ctx with the given
-// OriginatingIdentity attached. Brokers may use this to attach an identity
-// in tests or in custom middleware.
+// OriginatingIdentity attached. The client sends it as the
+// X-Broker-API-Originating-Identity header on every request made with the
+// context, and brokers may use it in tests or in custom middleware.
 func ContextWithOriginatingIdentity(ctx context.Context, id OriginatingIdentity) context.Context {
 	return context.WithValue(ctx, originatingIdentityKey, id)
 }

@@ -1,5 +1,7 @@
 package osbapi
 
+import "time"
+
 // DeprovisionRequest holds query parameters for deprovision operations.
 type DeprovisionRequest struct {
 	ServiceID string `json:"service_id"`
@@ -30,6 +32,11 @@ type LastOperationResponse struct {
 	Description      string         `json:"description,omitempty"`
 	InstanceUsable   *bool          `json:"instance_usable,omitempty"`
 	UpdateRepeatable *bool          `json:"update_repeatable,omitempty"`
+
+	// RetryAfter is how long the platform should wait before it polls again.
+	// It travels in the Retry-After header, in whole seconds rounded up, and
+	// not in the body. Zero means the broker gave no advice.
+	RetryAfter time.Duration `json:"-"`
 }
 
 // OperationState represents the state of an asynchronous operation.

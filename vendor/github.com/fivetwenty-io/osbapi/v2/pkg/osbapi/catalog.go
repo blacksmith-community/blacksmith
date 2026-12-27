@@ -25,12 +25,15 @@ type Service struct {
 
 // Plan represents a service plan.
 type Plan struct {
-	ID                     string           `json:"id"`
-	Name                   string           `json:"name"`
-	Description            string           `json:"description"`
-	Metadata               map[string]any   `json:"metadata,omitempty"`
-	Free                   *bool            `json:"free,omitempty"`
-	Bindable               *bool            `json:"bindable,omitempty"`
+	ID          string         `json:"id"`
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Metadata    map[string]any `json:"metadata,omitempty"`
+	Free        *bool          `json:"free,omitempty"`
+	Bindable    *bool          `json:"bindable,omitempty"`
+	// BindingRotatable reports whether a binding of this plan can be rotated by
+	// a bind request that names a PredecessorBindingID. Nil means false.
+	BindingRotatable       *bool            `json:"binding_rotatable,omitempty"`
 	PlanUpdateable         *bool            `json:"plan_updateable,omitempty"`
 	Schemas                *Schemas         `json:"schemas,omitempty"`
 	MaximumPollingDuration int              `json:"maximum_polling_duration,omitempty"`
